@@ -9,6 +9,7 @@ import { projectRoutes } from './routes/projects';
 import { kpiRoutes } from './routes/kpis';
 import { scenarioRoutes } from './routes/scenarios';
 import { simulationRoutes } from './routes/simulations';
+import { errorHandler } from './lib/error-handler';
 
 const PORT = parseInt(process.env.PORT || '3001', 10);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -29,6 +30,9 @@ async function main() {
           : undefined,
     },
   });
+
+  // Register error handler
+  fastify.setErrorHandler(errorHandler);
 
   // Register CORS
   await fastify.register(cors, {

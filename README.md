@@ -2,14 +2,16 @@
 
 A powerful business metrics simulator that allows you to define KPI models, run scenarios over time, and visualize results with AI-powered suggestions.
 
-## Features
+## Overview
 
-- **📊 Flexible Expression Engine**: Define custom KPI formulas with time-series support
-- **🎯 Scenario Simulation**: Model different business scenarios with varying parameters
-- **📈 Interactive Visualizations**: Real-time charts showing KPI evolution over time
-- **🤖 AI-Powered Suggestions**: Get LLM-generated KPI models based on business descriptions
-- **⚡ Fast & Scalable**: Built with Fastify and Next.js for optimal performance
-- **🗄️ PostgreSQL Backend**: Reliable data persistence with Prisma ORM
+This application enables business analysts and product managers to model complex business metrics using a flexible expression engine. Define KPIs with formulas, configure scenarios with different assumptions, run simulations to project metrics over time, and visualize the results with interactive charts.
+
+**Key Capabilities:**
+- **Expression Engine**: Define KPIs with formulas supporting arithmetic operations and time-series references
+- **Scenario Modeling**: Configure parameters and run simulations to project business metrics
+- **AI Suggestions**: Get LLM-powered KPI model suggestions based on business descriptions
+- **Interactive Visualizations**: Real-time charts with toggleable metrics
+- **Pre-built Templates**: SaaS, Marketplace, and E-commerce business model templates
 
 ## Tech Stack
 
@@ -19,6 +21,8 @@ A powerful business metrics simulator that allows you to define KPI models, run 
 - **Prisma** - Modern database ORM
 - **PostgreSQL** - Reliable relational database
 - **OpenAI** - AI-powered scenario suggestions
+- **Vitest** - Unit testing framework
+- **Zod** - Schema validation
 
 ### Frontend
 - **Next.js 14** - React framework with App Router
@@ -27,20 +31,110 @@ A powerful business metrics simulator that allows you to define KPI models, run 
 - **Recharts** - Beautiful data visualizations
 - **SWR** - Data fetching and caching
 
-## Quick Start
+### Infrastructure
+- **Docker** - Containerization for all services
+- **Docker Compose** - Multi-container orchestration
+
+## Domain Model Summary
+
+### Core Entities
+
+```
+Project
+├── name: string
+├── description: string
+└── Relations:
+    ├── KpiDefinitions[]
+    └── Scenarios[]
+
+KpiDefinition
+├── key: string (e.g., "mrr", "users", "arpu")
+├── formulaExpression: string (e.g., "users * arpu")
+├── metaJson: object (description, displayName, units)
+└── Relations:
+    └── Project
+
+Scenario
+├── name: string
+├── descriptionMarkdown: string
+├── parametersJson: object (timeSteps, initialValues, constants)
+└── Relations:
+    ├── Project
+    └── SimulationRuns[]
+
+SimulationRun
+├── startedAt: DateTime
+├── finishedAt: DateTime
+├── resultJson: object (timestamps, kpis, metadata)
+└── Relations:
+    └── Scenario
+```
+
+## Getting Started
 
 ### Prerequisites
 
-- Node.js 18+
-- Docker and Docker Compose (for PostgreSQL)
-- OpenAI API key (optional, for AI suggestions)
+- **Node.js** 18 or higher
+- **Docker** and **Docker Compose**
+- **OpenAI API Key** (optional, for AI suggestions)
 
-### Installation
+### Quick Start (Docker - Recommended)
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/yourusername/business-kpi-scenario-simulator.git
+   git clone <repository-url>
    cd business-kpi-scenario-simulator
+   ```
+
+2. **Set up environment variables**
+   ```bash
+   # Backend
+   cp backend/.env.example backend/.env
+   # Edit backend/.env and add your OpenAI API key (optional)
+
+   # Frontend
+   cp frontend/.env.example frontend/.env
+   ```
+
+3. **Start all services with Docker Compose**
+   ```bash
+   npm run docker:up
+   ```
+
+   This will start:
+   - PostgreSQL database (port 5432)
+   - Backend API (port 3001)
+   - Frontend app (port 3000)
+
+4. **Initialize the database** (first time only)
+   ```bash
+   # Wait for services to be ready, then:
+   docker exec kpi-simulator-backend npx prisma db push
+   docker exec kpi-simulator-backend npx prisma db seed
+   ```
+
+5. **Access the application**
+   - Frontend: http://localhost:3000
+   - Backend API: http://localhost:3001
+   - API Health: http://localhost:3001/health
+
+6. **View logs**
+   ```bash
+   npm run docker:logs
+   ```
+
+7. **Stop services**
+   ```bash
+   npm run docker:down
+   ```
+
+### Local Development Setup
+
+For active development with hot-reload:
+
+1. **Start PostgreSQL only**
+   ```bash
+   npm run docker:dev
    ```
 
 2. **Install dependencies**
@@ -48,93 +142,92 @@ A powerful business metrics simulator that allows you to define KPI models, run 
    npm install
    ```
 
-3. **Start PostgreSQL**
+3. **Set up environment variables**
    ```bash
-   npm run docker:up
+   cp backend/.env.example backend/.env
+   cp frontend/.env.example frontend/.env
    ```
 
-4. **Set up backend environment**
+4. **Initialize database**
    ```bash
-   cd backend
-   cp .env.example .env
-   # Edit .env and add your OpenAI API key (optional)
+   npm run db:generate  # Generate Prisma Client
+   npm run db:push      # Create database schema
+   npm run db:seed      # Seed with demo data
    ```
 
-5. **Initialize database**
+5. **Start development servers**
    ```bash
-   cd backend
-   npm run db:push
-   npm run db:generate
-   ```
-
-6. **Set up frontend environment**
-   ```bash
-   cd frontend
-   cp .env.example .env
-   ```
-
-7. **Start development servers**
-   ```bash
-   # From root directory
    npm run dev
    ```
 
-   This will start:
-   - Backend API at http://localhost:3001
-   - Frontend at http://localhost:3000
+   This starts both backend and frontend in watch mode:
+   - Backend: http://localhost:3001 (with auto-reload)
+   - Frontend: http://localhost:3000 (with hot-reload)
 
-## Architecture
+### Available Scripts
 
-### Expression Engine
+#### Root Level
+```bash
+npm run dev          # Start both backend and frontend in dev mode
+npm run build        # Build both backend and frontend
+npm run start        # Start both in production mode
+npm test             # Run all tests
+npm run lint         # Lint all code
 
-The expression engine supports mathematical formulas with variables and time-series references:
+# Database
+npm run db:generate  # Generate Prisma Client
+npm run db:push      # Push schema to database
+npm run db:migrate   # Create and run migration
+npm run db:seed      # Seed database with demo data
+npm run db:reset     # Reset database and re-seed
+npm run db:studio    # Open Prisma Studio
 
-```javascript
-// Simple arithmetic
-mrr = users * arpu
+# Docker
+npm run docker:dev   # Start PostgreSQL only (for local dev)
+npm run docker:up    # Start all services (full stack)
+npm run docker:down  # Stop all services
+npm run docker:logs  # View logs
 
-// Time-series references
-users[t] = users[t-1] + new_users - churned_users
-
-// Complex formulas
-ltv = arpu * (1 / churn_rate)
-churned_users = users[t-1] * churn_rate
+# Setup
+npm run setup        # Complete setup: install + generate + push + seed
 ```
 
-**Supported Operations:**
-- Arithmetic: `+`, `-`, `*`, `/`, `^` (exponentiation)
-- Parentheses for grouping
-- Variable references
-- Time-series notation: `var[t]`, `var[t-1]`, `var[t-2]`, etc.
-
-### Simulation Runner
-
-The simulation runner:
-1. Sorts KPIs by dependency (topological sort)
-2. Evaluates formulas for each time step
-3. Maintains historical values for time-series calculations
-4. Handles circular dependencies gracefully
-
-### Data Model
-
-```
-Project
-  ├── KpiDefinition (key, formula, metadata)
-  └── Scenario (parameters, description)
-       └── SimulationRun (results, timestamps)
+#### Backend Specific
+```bash
+cd backend
+npm run dev          # Development mode with watch
+npm run build        # Build TypeScript
+npm run start        # Start production server
+npm test             # Run tests
+npm run test:watch   # Run tests in watch mode
+npm run lint         # Type check
 ```
 
-## Examples
+#### Frontend Specific
+```bash
+cd frontend
+npm run dev          # Development mode
+npm run build        # Build for production
+npm run start        # Start production server
+npm run lint         # Lint code
+```
 
-### Example 1: SaaS Subscription Business
+## Example Flow (Vertical Slice)
 
-**Business Description:**
-"B2B SaaS product with monthly subscription, targeting 10% monthly growth and 5% churn rate, $50 ARPU"
+### Complete End-to-End Demo: SaaS Subscription Model
 
-**KPI Definitions:**
+This demonstrates the full workflow from project creation to visualization.
 
-| Key | Formula | Description |
-|-----|---------|-------------|
+#### 1. **Create a Project**
+Navigate to http://localhost:3000/projects and click "New Project"
+- Name: "My SaaS Product"
+- Description: "B2B subscription business"
+
+#### 2. **Define KPIs**
+On the project detail page, add KPI definitions:
+
+| KPI Key | Formula | Description |
+|---------|---------|-------------|
 | `new_users` | `100` | New user acquisitions per month |
 | `churned_users` | `users[t-1] * churn_rate` | Users who churned |
 | `users` | `users[t-1] + new_users - churned_users` | Total active users |
@@ -142,7 +235,9 @@ Project
 | `arr` | `mrr * 12` | Annual Recurring Revenue |
 | `ltv` | `arpu * (1 / churn_rate)` | Lifetime Value |
 
-**Scenario Parameters:**
+#### 3. **Create a Scenario**
+Click "New Scenario" and configure parameters:
+
 ```json
 {
   "timeSteps": 24,
@@ -151,267 +246,296 @@ Project
   },
   "constants": {
     "arpu": 50,
-    "churn_rate": 0.05,
-    "new_users": 100
+    "churn_rate": 0.05
   }
 }
 ```
 
+#### 4. **Run Simulation**
+Click "Run Simulation" - the system will:
+- Evaluate formulas in dependency order
+- Calculate values for each time step
+- Store results in the database
+
+#### 5. **View Results**
+The results page shows:
+- **Interactive chart** with all KPIs plotted over time
+- **Toggle buttons** to show/hide specific metrics
+- **Summary statistics** table with initial, final, growth, and average values
+
 **Expected Results (Month 24):**
-- Users: ~1,900
+- Users: ~1,900 (from 100 initial)
 - MRR: ~$95,000
 - ARR: ~$1.14M
 - LTV: $1,000
 
-### Example 2: Marketplace Platform
+### Or Use Pre-Seeded Data
 
-**Business Description:**
-"Two-sided marketplace connecting buyers and sellers, 15% take rate on all transactions"
+After running `npm run db:seed`, you'll have three pre-configured projects:
+1. **B2B SaaS Platform** - Subscription model
+2. **Two-Sided Marketplace** - GMV and take rate
+3. **D2C E-commerce Store** - Traffic and conversion
 
-**KPI Definitions:**
+Simply navigate to http://localhost:3000/projects to explore them.
 
-| Key | Formula | Description |
-|-----|---------|-------------|
-| `buyers` | `buyers[t-1] * (1 + buyer_growth_rate)` | Active buyers |
-| `sellers` | `sellers[t-1] * (1 + seller_growth_rate)` | Active sellers |
-| `transactions` | `buyers * avg_transactions_per_buyer` | Total transactions |
-| `gmv` | `transactions * avg_transaction_value` | Gross Merchandise Value |
-| `revenue` | `gmv * take_rate` | Platform revenue |
+## Expression Engine
 
-**Scenario Parameters:**
-```json
-{
-  "timeSteps": 12,
-  "initialValues": {
-    "buyers": 1000,
-    "sellers": 100
-  },
-  "constants": {
-    "buyer_growth_rate": 0.15,
-    "seller_growth_rate": 0.10,
-    "avg_transactions_per_buyer": 2,
-    "avg_transaction_value": 100,
-    "take_rate": 0.15
-  }
-}
+### Supported Operations
+
+```javascript
+// Simple arithmetic
+mrr = users * arpu
+arr = mrr * 12
+
+// Time-series references
+users[t] = users[t-1] + new_users - churned_users
+churned_users = users[t-1] * churn_rate
+
+// Complex expressions
+ltv = arpu * (1 / churn_rate)
+gross_profit = revenue - cogs
+gmv = buyers * avg_transactions_per_buyer * avg_transaction_value
 ```
 
-**Expected Results (Month 12):**
-- Buyers: ~5,350
-- Sellers: ~314
-- GMV: ~$1.07M
-- Revenue: ~$160K
+**Operators:** `+`, `-`, `*`, `/`, `^` (exponentiation)
 
-### Example 3: E-commerce Store
+**Variables:**
+- Reference other KPIs by their key
+- Use constants from scenario parameters
+- Access time-series with `[t]`, `[t-1]`, `[t-2]`, etc.
 
-**Business Description:**
-"Direct-to-consumer e-commerce with 3% conversion rate and 20% monthly traffic growth"
+### Formula Examples by Business Type
 
-**KPI Definitions:**
-
-| Key | Formula | Description |
-|-----|---------|-------------|
-| `traffic` | `traffic[t-1] * (1 + traffic_growth_rate)` | Website visitors |
-| `orders` | `traffic * conversion_rate` | Number of orders |
-| `revenue` | `orders * avg_order_value` | Total revenue |
-| `cogs` | `revenue * cogs_percentage` | Cost of Goods Sold |
-| `gross_profit` | `revenue - cogs` | Gross profit |
-| `profit_margin` | `gross_profit / revenue` | Gross margin % |
-
-**Scenario Parameters:**
-```json
-{
-  "timeSteps": 12,
-  "initialValues": {
-    "traffic": 10000
-  },
-  "constants": {
-    "traffic_growth_rate": 0.20,
-    "conversion_rate": 0.03,
-    "avg_order_value": 75,
-    "cogs_percentage": 0.40
-  }
-}
+#### SaaS
+```javascript
+new_users = 100
+churned_users = users[t-1] * churn_rate
+users = users[t-1] + new_users - churned_users
+mrr = users * arpu
+arr = mrr * 12
+ltv = arpu * (1 / churn_rate)
 ```
+
+#### Marketplace
+```javascript
+buyers = buyers[t-1] * (1 + buyer_growth_rate)
+sellers = sellers[t-1] * (1 + seller_growth_rate)
+transactions = buyers * avg_transactions_per_buyer
+gmv = transactions * avg_transaction_value
+revenue = gmv * take_rate
+```
+
+#### E-commerce
+```javascript
+traffic = traffic[t-1] * (1 + traffic_growth_rate)
+orders = traffic * conversion_rate
+revenue = orders * avg_order_value
+cogs = revenue * cogs_percentage
+gross_profit = revenue - cogs
+```
+
+## Testing
+
+### Run Tests
+
+```bash
+# Run all tests
+npm test
+
+# Run in watch mode
+npm run test:watch
+
+# Run specific test file
+cd backend
+npm test -- expression-engine.test.ts
+```
+
+### Test Coverage
+
+The test suite includes:
+- **Expression Engine Tests**: Formula evaluation, validation, variable extraction
+- **Simulation Runner Tests**: SaaS, Marketplace, E-commerce scenarios
+- **Dependency Resolution**: Topological sorting and circular dependency handling
+- **Error Cases**: Invalid formulas, missing variables, edge cases
+
+Current coverage: Core domain logic (expression engine, simulation runner)
 
 ## API Reference
 
-### Projects
-
+### Base URL
 ```
-GET    /projects          List all projects
-POST   /projects          Create project
-GET    /projects/:id      Get project details
-PATCH  /projects/:id      Update project
-DELETE /projects/:id      Delete project
+http://localhost:3001
 ```
 
-### KPI Definitions
+### Endpoints
 
+#### Projects
 ```
-GET    /projects/:projectId/kpis    List KPIs for project
-POST   /kpis                         Create KPI definition
-PATCH  /kpis/:id                     Update KPI
-DELETE /kpis/:id                     Delete KPI
-POST   /kpis/validate                Validate formula
-```
-
-### Scenarios
-
-```
-GET    /projects/:projectId/scenarios    List scenarios
-POST   /scenarios                         Create scenario
-GET    /scenarios/:id                     Get scenario details
-PATCH  /scenarios/:id                     Update scenario
-DELETE /scenarios/:id                     Delete scenario
-POST   /scenarios/:id/simulate            Run simulation
-POST   /scenarios/suggest                 Get AI suggestions
+GET    /projects           # List all projects
+POST   /projects           # Create project
+GET    /projects/:id       # Get project details
+PATCH  /projects/:id       # Update project
+DELETE /projects/:id       # Delete project
 ```
 
-### Simulations
-
+#### KPI Definitions
 ```
-GET    /simulations/:id                    Get simulation run
-GET    /scenarios/:scenarioId/simulations  List runs for scenario
-DELETE /simulations/:id                    Delete simulation run
-```
-
-## AI-Powered Suggestions
-
-The system can generate KPI models using OpenAI's GPT-4. Simply provide a business description:
-
-```typescript
-POST /scenarios/suggest
-{
-  "description": "B2B SaaS with 5% monthly growth and 2% churn, $100 ARPU"
-}
+GET    /projects/:projectId/kpis  # List KPIs for project
+POST   /kpis                       # Create KPI definition
+PATCH  /kpis/:id                   # Update KPI
+DELETE /kpis/:id                   # Delete KPI
+POST   /kpis/validate              # Validate formula syntax
 ```
 
-Response includes:
-- Suggested KPI definitions with formulas
-- Initial parameter values
-- Time series configuration
-- Business model description
-
-## Development
-
-### Project Structure
-
+#### Scenarios
 ```
-business-kpi-scenario-simulator/
-├── backend/
-│   ├── src/
-│   │   ├── lib/
-│   │   │   ├── expression-engine.ts    # Formula evaluator
-│   │   │   ├── simulation-runner.ts    # Time-series simulator
-│   │   │   └── db.ts                   # Prisma client
-│   │   ├── routes/                     # API endpoints
-│   │   ├── services/
-│   │   │   └── llm-helper.ts           # OpenAI integration
-│   │   └── index.ts                    # Server entry
-│   ├── prisma/
-│   │   └── schema.prisma               # Database schema
-│   └── package.json
-├── frontend/
-│   ├── src/
-│   │   ├── app/                        # Next.js pages
-│   │   ├── components/                 # React components
-│   │   ├── lib/
-│   │   │   └── api.ts                  # API client
-│   │   └── types/                      # TypeScript types
-│   └── package.json
-├── docker-compose.yml                  # PostgreSQL setup
-└── package.json                        # Root workspace
+GET    /projects/:projectId/scenarios  # List scenarios
+POST   /scenarios                       # Create scenario
+GET    /scenarios/:id                   # Get scenario details
+PATCH  /scenarios/:id                   # Update scenario
+DELETE /scenarios/:id                   # Delete scenario
+POST   /scenarios/:id/simulate          # Run simulation
+POST   /scenarios/suggest               # Get AI suggestions
 ```
 
-### Running Tests
+#### Simulations
+```
+GET    /simulations/:id                   # Get simulation run
+GET    /scenarios/:scenarioId/simulations # List runs for scenario
+DELETE /simulations/:id                   # Delete simulation run
+```
+
+### Example API Calls
 
 ```bash
-# Backend tests
-cd backend
-npm test
+# Health check
+curl http://localhost:3001/health
 
-# Frontend tests
-cd frontend
-npm test
-```
+# Create project
+curl -X POST http://localhost:3001/projects \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Test Project","description":"Testing"}'
 
-### Database Management
+# Validate formula
+curl -X POST http://localhost:3001/kpis/validate \
+  -H "Content-Type: application/json" \
+  -d '{"formula":"users * arpu"}'
 
-```bash
-# Generate Prisma client
-npm run db:generate
-
-# Push schema changes
-npm run db:push
-
-# Create migration
-npm run db:migrate
-
-# Open Prisma Studio
-npm run db:studio
-```
-
-### Building for Production
-
-```bash
-# Build all packages
-npm run build
-
-# Start production servers
-cd backend && npm start
-cd frontend && npm start
+# Run simulation
+curl -X POST http://localhost:3001/scenarios/{id}/simulate
 ```
 
 ## Environment Variables
 
-### Backend (.env)
-
+### Backend (`backend/.env`)
 ```env
 DATABASE_URL="postgresql://kpi_user:kpi_password@localhost:5432/kpi_simulator?schema=public"
-OPENAI_API_KEY="sk-..."
+OPENAI_API_KEY="sk-..."         # Optional: for AI suggestions
 PORT=3001
 NODE_ENV=development
 LOG_LEVEL=info
 CORS_ORIGIN=http://localhost:3000
 ```
 
-### Frontend (.env)
-
+### Frontend (`frontend/.env`)
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:3001
 ```
+
+## Troubleshooting
+
+### Database Connection Issues
+```bash
+# Check if PostgreSQL is running
+docker ps | grep postgres
+
+# View PostgreSQL logs
+docker logs kpi-simulator-db
+
+# Reset database
+npm run db:reset
+```
+
+### Port Already in Use
+```bash
+# Check what's using port 3000 or 3001
+lsof -i :3000
+lsof -i :3001
+
+# Kill the process or change ports in .env files
+```
+
+### Docker Build Issues
+```bash
+# Clean rebuild
+docker-compose down -v
+docker-compose build --no-cache
+docker-compose up
+```
+
+## Future Extensions
+
+### Short Term
+- [ ] Export simulation results to CSV/Excel
+- [ ] Multi-scenario comparison view
+- [ ] Custom date ranges and time intervals
+- [ ] Formula autocomplete and syntax highlighting
+
+### Medium Term
+- [ ] Real-time collaboration on projects
+- [ ] Template library for industry-specific models
+- [ ] Monte Carlo simulation for uncertainty
+- [ ] Sensitivity analysis tools
+- [ ] Custom visualization themes
+
+### Long Term
+- [ ] API authentication and rate limiting
+- [ ] Webhooks for simulation completion
+- [ ] Integration with BI tools (Tableau, PowerBI)
+- [ ] Version control for KPI models
+- [ ] Scheduled simulation runs
+- [ ] Multi-currency support
+
+## Architecture Notes
+
+### Expression Engine
+The expression engine uses a safe evaluation approach:
+1. Parses expressions to extract variables
+2. Normalizes time-series references (`[t]`, `[t-1]`)
+3. Validates syntax before evaluation
+4. Uses Function constructor (not `eval`) for security
+5. Restricts to mathematical operations only
+
+### Simulation Runner
+The simulation runner:
+1. Sorts KPIs by dependency using topological sort
+2. Evaluates formulas iteratively for each time step
+3. Maintains historical values for time-series calculations
+4. Handles circular dependencies gracefully
+5. Provides clear error messages with context
+
+### Error Handling
+Centralized error handling with:
+- Custom `AppError` classes for different error types
+- Zod validation error transformation
+- Prisma error mapping
+- Consistent API response format
+- Detailed logging in development
 
 ## Contributing
 
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+3. Make your changes
+4. Run tests (`npm test`)
+5. Run linting (`npm run lint`)
+6. Commit your changes (`git commit -m 'Add amazing feature'`)
+7. Push to the branch (`git push origin feature/amazing-feature`)
+8. Open a Pull Request
 
 ## License
 
 MIT License - see LICENSE file for details
-
-## Support
-
-For issues and questions:
-- GitHub Issues: https://github.com/yourusername/business-kpi-scenario-simulator/issues
-- Documentation: https://github.com/yourusername/business-kpi-scenario-simulator/wiki
-
-## Roadmap
-
-- [ ] Export simulation results to CSV/Excel
-- [ ] Multi-scenario comparison view
-- [ ] Real-time collaboration
-- [ ] Template library for common business models
-- [ ] Monte Carlo simulation for uncertainty
-- [ ] Sensitivity analysis tools
-- [ ] Custom visualization themes
-- [ ] API rate limiting and authentication
-- [ ] Webhooks for simulation completion
-- [ ] Integration with BI tools (Tableau, PowerBI)
 
 ---
 

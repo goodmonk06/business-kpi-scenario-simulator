@@ -17,6 +17,46 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - kpi-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kpi-simulator-backend
+    environment:
+      DATABASE_URL: "postgresql://kpi_user:kpi_password@postgres:5432/kpi_simulator?schema=public"
+      PORT: 3001
+      NODE_ENV: production
+      CORS_ORIGIN: "http://localhost:3000"
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - kpi-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: kpi-simulator-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: "http://localhost:3001"
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - kpi-network
+    restart: unless-stopped
 
 volumes:
   postgres_data:
+
+networks:
+  kpi-network:
+    driver: bridge
