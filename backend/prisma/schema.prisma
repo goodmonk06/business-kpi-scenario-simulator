@@ -1,0 +1,66 @@
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Project {
+  id             String          @id @default(uuid())
+  name           String
+  description    String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  kpiDefinitions KpiDefinition[]
+  scenarios      Scenario[]
+
+  @@map("projects")
+}
+
+model KpiDefinition {
+  id                String   @id @default(uuid())
+  projectId         String
+  key               String   // e.g., "mrr", "users", "arpu", "churn"
+  formulaExpression String   // e.g., "users * arpu"
+  metaJson          Json?    // Additional metadata: description, display name, units, etc.
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, key])
+  @@map("kpi_definitions")
+}
+
+model Scenario {
+  id                   String          @id @default(uuid())
+  projectId            String
+  name                 String
+  descriptionMarkdown  String?
+  parametersJson       Json            // Growth rates, churn, pricing, initial values, etc.
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  simulationRuns SimulationRun[]
+
+  @@map("scenarios")
+}
+
+model SimulationRun {
+  id         String    @id @default(uuid())
+  scenarioId String
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  resultJson Json?     // Time series data: { timestamps: [], kpis: { mrr: [], users: [], ... } }
+  createdAt  DateTime  @default(now())
+
+  scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@map("simulation_runs")
+}
