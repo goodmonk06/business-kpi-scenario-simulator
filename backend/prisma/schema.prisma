@@ -9,32 +9,99 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum ProjectStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum TemplateCategory {
+  SAAS
+  MARKETPLACE
+  ECOMMERCE
+  FINTECH
+  HEALTHCARE
+  CUSTOM
+}
+
+enum ExportFormat {
+  CSV
+  EXCEL
+  JSON
+  PDF
+}
+
+enum ExportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
 model Project {
   id             String          @id @default(uuid())
   name           String
   description    String?
+  status         ProjectStatus   @default(ACTIVE)
+  tags           String[]        @default([])
+  metaJson       Json?           // Additional metadata: owner, team, custom fields
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
   kpiDefinitions KpiDefinition[]
   scenarios      Scenario[]
+  dashboards     Dashboard[]
+  auditLogs      AuditLog[]
 
   @@map("projects")
 }
 
-model KpiDefinition {
-  id                String   @id @default(uuid())
-  projectId         String
-  key               String   // e.g., "mrr", "users", "arpu", "churn"
-  formulaExpression String   // e.g., "users * arpu"
-  metaJson          Json?    // Additional metadata: description, display name, units, etc.
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+model ProjectTemplate {
+  id                String            @id @default(uuid())
+  name              String
+  description       String
+  category          TemplateCategory
+  tags              String[]          @default([])
+  kpiDefinitionsJson Json             // Pre-defined KPI definitions
+  scenarioTemplatesJson Json?         // Sample scenarios
+  metaJson          Json?             // Icon, color, popularity score
+  isPublic          Boolean           @default(true)
+  usageCount        Int               @default(0)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@map("project_templates")
+}
+
+model KpiDefinition {
+  id                String        @id @default(uuid())
+  projectId         String
+  key               String        // e.g., "mrr", "users", "arpu", "churn"
+  formulaExpression String        // e.g., "users * arpu"
+  categoryId        String?
+  metaJson          Json?         // Additional metadata: description, display name, units, color
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  project  Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  category KpiCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@unique([projectId, key])
   @@map("kpi_definitions")
+}
+
+model KpiCategory {
+  id             String          @id @default(uuid())
+  name           String
+  description    String?
+  color          String?         // Hex color code
+  icon           String?         // Icon identifier
+  sortOrder      Int             @default(0)
+  createdAt      DateTime        @default(now())
+
+  kpiDefinitions KpiDefinition[]
+
+  @@map("kpi_categories")
 }
 
 model Scenario {
@@ -43,13 +110,31 @@ model Scenario {
   name                 String
   descriptionMarkdown  String?
   parametersJson       Json            // Growth rates, churn, pricing, initial values, etc.
+  tags                 String[]        @default([])
+  isFavorite           Boolean         @default(false)
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
   project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
   simulationRuns SimulationRun[]
+  comparisons    SimulationComparison[] @relation("ScenarioComparisons")
 
   @@map("scenarios")
+}
+
+model ScenarioTemplate {
+  id                String            @id @default(uuid())
+  name              String
+  description       String
+  category          TemplateCategory
+  parametersJson    Json              // Template parameters
+  tags              String[]          @default([])
+  isPublic          Boolean           @default(true)
+  usageCount        Int               @default(0)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@map("scenario_templates")
 }
 
 model SimulationRun {
@@ -58,9 +143,84 @@ model SimulationRun {
   startedAt  DateTime  @default(now())
   finishedAt DateTime?
   resultJson Json?     // Time series data: { timestamps: [], kpis: { mrr: [], users: [], ... } }
+  error      String?   // Error message if failed
   createdAt  DateTime  @default(now())
 
   scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
 
   @@map("simulation_runs")
+}
+
+model SimulationComparison {
+  id             String   @id @default(uuid())
+  name           String
+  description    String?
+  scenarioIds    String[] // Array of scenario IDs to compare
+  configJson     Json?    // Comparison configuration (KPIs to compare, chart settings)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  scenarios Scenario[] @relation("ScenarioComparisons")
+
+  @@map("simulation_comparisons")
+}
+
+model Export {
+  id          String        @id @default(uuid())
+  name        String
+  description String?
+  format      ExportFormat
+  status      ExportStatus  @default(PENDING)
+  configJson  Json          // What to export: scenarioId, KPIs, date range, filters
+  fileUrl     String?       // URL to exported file
+  fileSize    Int?          // File size in bytes
+  error       String?       // Error message if failed
+  createdAt   DateTime      @default(now())
+  completedAt DateTime?
+
+  @@map("exports")
+}
+
+model Dashboard {
+  id          String   @id @default(uuid())
+  projectId   String
+  name        String
+  description String?
+  layoutJson  Json     // Dashboard layout and widget configuration
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("dashboards")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  projectId  String?
+  entityType String   // "project", "kpi", "scenario", "simulation"
+  entityId   String
+  action     String   // "created", "updated", "deleted", "simulated"
+  changeJson Json?    // What changed (before/after)
+  userId     String?  // User who made the change (null for now, future auth)
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([entityType, entityId])
+  @@index([projectId])
+  @@map("audit_logs")
+}
+
+model Tag {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  color     String?  // Hex color code
+  usageCount Int     @default(0)
+  createdAt DateTime @default(now())
+
+  @@map("tags")
 }

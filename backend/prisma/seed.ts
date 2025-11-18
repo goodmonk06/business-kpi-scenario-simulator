@@ -7,10 +7,18 @@ async function main() {
 
   // Clean existing data
   console.log('Cleaning existing data...');
+  await prisma.auditLog.deleteMany();
+  await prisma.export.deleteMany();
+  await prisma.dashboard.deleteMany();
+  await prisma.simulationComparison.deleteMany();
   await prisma.simulationRun.deleteMany();
   await prisma.scenario.deleteMany();
   await prisma.kpiDefinition.deleteMany();
   await prisma.project.deleteMany();
+  await prisma.kpiCategory.deleteMany();
+  await prisma.projectTemplate.deleteMany();
+  await prisma.scenarioTemplate.deleteMany();
+  await prisma.tag.deleteMany();
 
   // Create SaaS project
   console.log('Creating SaaS project...');
@@ -319,17 +327,146 @@ Starting with 10,000 monthly visitors.
     },
   });
 
+  // Create KPI Categories
+  console.log('Creating KPI categories...');
+  const revenueCategory = await prisma.kpiCategory.create({
+    data: {
+      name: 'Revenue',
+      description: 'Revenue-related metrics',
+      color: '#10B981',
+      icon: 'currency-dollar',
+      sortOrder: 1,
+    },
+  });
+
+  const growthCategory = await prisma.kpiCategory.create({
+    data: {
+      name: 'Growth',
+      description: 'User and customer growth metrics',
+      color: '#3B82F6',
+      icon: 'trending-up',
+      sortOrder: 2,
+    },
+  });
+
+  const engagementCategory = await prisma.kpiCategory.create({
+    data: {
+      name: 'Engagement',
+      description: 'User engagement and retention metrics',
+      color: '#8B5CF6',
+      icon: 'users',
+      sortOrder: 3,
+    },
+  });
+
+  // Create Project Templates
+  console.log('Creating project templates...');
+  await prisma.projectTemplate.createMany({
+    data: [
+      {
+        name: 'SaaS Subscription Model',
+        description: 'Complete KPI model for subscription-based SaaS businesses with MRR, ARR, churn, and LTV metrics',
+        category: 'SAAS',
+        tags: ['saas', 'subscription', 'mrr', 'churn'],
+        kpiDefinitionsJson: [
+          { key: 'new_users', formulaExpression: '100', metaJson: { description: 'New user acquisitions per month', displayName: 'New Users', units: 'users' } },
+          { key: 'churned_users', formulaExpression: 'users[t-1] * churn_rate', metaJson: { description: 'Users who churned', displayName: 'Churned Users', units: 'users' } },
+          { key: 'users', formulaExpression: 'users[t-1] + new_users - churned_users', metaJson: { description: 'Total active users', displayName: 'Active Users', units: 'users' } },
+          { key: 'mrr', formulaExpression: 'users * arpu', metaJson: { description: 'Monthly Recurring Revenue', displayName: 'MRR', units: 'USD' } },
+          { key: 'arr', formulaExpression: 'mrr * 12', metaJson: { description: 'Annual Recurring Revenue', displayName: 'ARR', units: 'USD' } },
+          { key: 'ltv', formulaExpression: 'arpu * (1 / churn_rate)', metaJson: { description: 'Customer Lifetime Value', displayName: 'LTV', units: 'USD' } },
+        ],
+        scenarioTemplatesJson: [
+          {
+            name: 'Conservative Growth',
+            descriptionMarkdown: '5% monthly growth with 3% churn',
+            parametersJson: { timeSteps: 24, initialValues: { users: 100 }, constants: { arpu: 50, churn_rate: 0.03 } },
+          },
+        ],
+        metaJson: { icon: '💼', color: '#3B82F6', popularityScore: 95 },
+        isPublic: true,
+      },
+      {
+        name: 'Marketplace Platform',
+        description: 'Two-sided marketplace model with GMV, take rate, and network effects',
+        category: 'MARKETPLACE',
+        tags: ['marketplace', 'gmv', 'platform', 'network-effects'],
+        kpiDefinitionsJson: [
+          { key: 'buyers', formulaExpression: 'buyers[t-1] * (1 + buyer_growth_rate)', metaJson: { description: 'Active buyers', displayName: 'Buyers', units: 'users' } },
+          { key: 'sellers', formulaExpression: 'sellers[t-1] * (1 + seller_growth_rate)', metaJson: { description: 'Active sellers', displayName: 'Sellers', units: 'users' } },
+          { key: 'transactions', formulaExpression: 'buyers * avg_transactions_per_buyer', metaJson: { description: 'Total transactions', displayName: 'Transactions', units: 'count' } },
+          { key: 'gmv', formulaExpression: 'transactions * avg_transaction_value', metaJson: { description: 'Gross Merchandise Value', displayName: 'GMV', units: 'USD' } },
+          { key: 'revenue', formulaExpression: 'gmv * take_rate', metaJson: { description: 'Platform revenue', displayName: 'Revenue', units: 'USD' } },
+        ],
+        scenarioTemplatesJson: [],
+        metaJson: { icon: '🏪', color: '#10B981', popularityScore: 85 },
+        isPublic: true,
+      },
+      {
+        name: 'E-commerce Funnel',
+        description: 'E-commerce conversion funnel with traffic, conversion, and profitability metrics',
+        category: 'ECOMMERCE',
+        tags: ['ecommerce', 'conversion', 'funnel', 'retail'],
+        kpiDefinitionsJson: [
+          { key: 'traffic', formulaExpression: 'traffic[t-1] * (1 + traffic_growth_rate)', metaJson: { description: 'Website visitors', displayName: 'Traffic', units: 'visitors' } },
+          { key: 'orders', formulaExpression: 'traffic * conversion_rate', metaJson: { description: 'Orders placed', displayName: 'Orders', units: 'orders' } },
+          { key: 'revenue', formulaExpression: 'orders * avg_order_value', metaJson: { description: 'Total revenue', displayName: 'Revenue', units: 'USD' } },
+          { key: 'cogs', formulaExpression: 'revenue * cogs_percentage', metaJson: { description: 'Cost of Goods Sold', displayName: 'COGS', units: 'USD' } },
+          { key: 'gross_profit', formulaExpression: 'revenue - cogs', metaJson: { description: 'Gross profit', displayName: 'Gross Profit', units: 'USD' } },
+        ],
+        scenarioTemplatesJson: [],
+        metaJson: { icon: '🛒', color: '#F59E0B', popularityScore: 80 },
+        isPublic: true,
+      },
+      {
+        name: 'FinTech Payment Volume',
+        description: 'Payment processing volume, transaction fees, and compliance metrics',
+        category: 'FINTECH',
+        tags: ['fintech', 'payments', 'transactions', 'fees'],
+        kpiDefinitionsJson: [
+          { key: 'users', formulaExpression: 'users[t-1] * (1 + user_growth_rate)', metaJson: { description: 'Active users', displayName: 'Users', units: 'users' } },
+          { key: 'transactions', formulaExpression: 'users * avg_transactions_per_user', metaJson: { description: 'Total transactions', displayName: 'Transactions', units: 'count' } },
+          { key: 'volume', formulaExpression: 'transactions * avg_transaction_amount', metaJson: { description: 'Payment volume', displayName: 'Volume', units: 'USD' } },
+          { key: 'revenue', formulaExpression: 'volume * fee_percentage', metaJson: { description: 'Fee revenue', displayName: 'Revenue', units: 'USD' } },
+        ],
+        scenarioTemplatesJson: [],
+        metaJson: { icon: '💳', color: '#8B5CF6', popularityScore: 70 },
+        isPublic: true,
+      },
+    ],
+  });
+
+  // Create Tags
+  console.log('Creating tags...');
+  await prisma.tag.createMany({
+    data: [
+      { name: 'saas', color: '#3B82F6', usageCount: 5 },
+      { name: 'marketplace', color: '#10B981', usageCount: 3 },
+      { name: 'ecommerce', color: '#F59E0B', usageCount: 3 },
+      { name: 'fintech', color: '#8B5CF6', usageCount: 2 },
+      { name: 'growth', color: '#EC4899', usageCount: 8 },
+      { name: 'revenue', color: '#14B8A6', usageCount: 10 },
+      { name: 'demo', color: '#6366F1', usageCount: 12 },
+    ],
+  });
+
   console.log('✅ Seed completed successfully!');
   console.log(`
-📊 Created:
+📊 Phase 3 Seed Data Created:
   - ${3} Projects (SaaS, Marketplace, E-commerce)
   - ${16} KPI Definitions
   - ${3} Scenarios
+  - ${3} KPI Categories (Revenue, Growth, Engagement)
+  - ${4} Project Templates (SaaS, Marketplace, E-commerce, FinTech)
+  - ${7} Tags
 
 🚀 You can now:
   1. Visit http://localhost:3000/projects to see the projects
-  2. Click on any project to view KPI definitions
-  3. Click on scenarios to run simulations and see charts
+  2. Explore /templates/projects to browse project templates
+  3. Try instantiating a template as a new project
+  4. Click on scenarios to run simulations and see charts
+  5. Create comparisons between multiple scenarios
+  6. Export simulation results in CSV or JSON format
   `);
 }
 
